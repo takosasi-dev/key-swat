@@ -28,9 +28,20 @@ const C_EDGE := C_RULE
 const C_SEL := C_ACCENT
 
 const CUT := 12  # 板とボタンの角の切れ込み
+# 立体の絵(v0.4.0、tools/art/render.py)。絵が無ければ今までの図形で描く
+const SHADOW := Color(0.0, 0.0, 0.0, 0.5)  # キーが盤の奥へ落とす影(右下)
+const SHADOW_OFF := Vector2(5, 7)
 
 static var _fonts := {}
 static var _num: Font = null
+static var _art := {}
+
+
+static func art(name: String) -> Texture2D:
+	if not _art.has(name):
+		var p := "res://assets/art/%s.png" % name
+		_art[name] = load(p) if ResourceLoader.exists(p) else null
+	return _art[name]
 
 
 static func font(weight: int = 400) -> Font:

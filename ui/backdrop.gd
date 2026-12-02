@@ -1,12 +1,14 @@
-# 全部の画面の後ろ(v0.3.0): 墨の青緑の地に、検査票の方眼(細い罫 32 px・太い罫 128 px)と、舞台の四隅の見当の印。
+# 全部の画面の後ろ(v0.3.0): 墨の青緑の地に、(v0.4.0 から)立体の基板の絵を薄く、その上に検査票の方眼(細い罫 32 px・太い罫 128 px)と、舞台の四隅の見当の印。
 # animate の間は、薄い走査線がゆっくり上から下へ流れる(タイトル・S0。点滅を弱める 入なら止める)。窓の見えている範囲(view)全体に描く。
 extends Control
 
 const B := preload("res://core/balance.gd")
 const Kit := preload("res://ui/kit.gd")
 
+const DEEP_ALPHA := 0.18  # 奥の基板の濃さ(手前のキーと張り合わない)
+
 var view := Rect2(0, 0, 1280, 720)  # 舞台の座標で見えている範囲(main が入れる)
-var animate := false
+var animate := false  # 走査線と、奥の基板をゆっくり漂わせる(タイトル・S0 だけ。遊ぶ間は描き直さない)
 var now_ms := 0
 
 
@@ -26,6 +28,13 @@ static func scan_y(now: int, top: float, height: float) -> float:
 
 func _draw() -> void:
 	draw_rect(view, Kit.C_BG)
+	# 奥の基板(v0.4.0、絵がある時だけ): view を覆う大きさで薄く敷き、手前の盤より遅く漂わせる
+	var deep := Kit.art("deep")
+	if deep != null:
+		var t := float(now_ms if now_ms > 0 else Time.get_ticks_msec()) / 1000.0 if animate else 0.0
+		var sz := deep.get_size() * maxf(view.size.x / deep.get_width(), view.size.y / deep.get_height()) * 1.08
+		var o := Vector2(sin(t * 0.05), cos(t * 0.037)) * (sz - view.size) * 0.4
+		draw_texture_rect(deep, Rect2(view.get_center() - sz / 2.0 + o, sz), false, Color(1, 1, 1, DEEP_ALPHA))
 	var minor := Color(Kit.C_RULE, 0.22)
 	var major := Color(Kit.C_RULE, 0.5)
 	var x0 := floorf(view.position.x / 32.0) * 32.0

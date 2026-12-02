@@ -10,6 +10,8 @@ const Sim := preload("res://core/sim.gd")
 const Layout := preload("res://core/layout.gd")
 const Kit := preload("res://ui/kit.gd")
 
+const CAPS := {Sim.CLEAN: "cap-clean", Sim.BUG: "cap-bug", Sim.NEST: "cap-nest", Sim.JUMPER: "cap-jumper"}  # 状態 → 立体のキーの絵
+
 var snap: Dictionary = {}
 var reduce_flash := false
 var show_locked := true  # 解放前の数字の段を枠で出すか(タイトルの薄い盤は出さない)
@@ -34,6 +36,7 @@ func _init() -> void:
 	_sb["nest"] = Kit.cut_box(Kit.C_NEST, Kit.C_WHITE, 4, 12)
 	_sb["jumper"] = Kit.cut_box(Kit.C_JUMPER, Kit.C_JUMPER, 0, 12)
 	_sb["locked"] = Kit.cut_box(Color(0, 0, 0, 0), Kit.C_RULE, 2, 12)
+	_sb["nest_rim"] = Kit.cut_box(Color(0, 0, 0, 0), Kit.C_WHITE, 4, 12)  # 立体のキーの上に巣の白い縁だけ重ねる
 
 
 # タイトルに薄く出す盤(段 1〜3、F だけ赤い)。
@@ -67,12 +70,17 @@ func _draw() -> void:
 	for i in Layout.COUNT:
 		if int(targets[i]) >= 0:
 			warned[int(targets[i])] = i
+	var rects: Array[Rect2] = []
 	for i in Layout.COUNT:
-		var r := Layout.key_rect(i)
-		if Layout.row_of(i) == Layout.DIGIT_ROW:
-			var t := float(now - unlock_at) / B.UNLOCK_SLIDE_MS
-			if t >= 0.0 and t < 1.0:
-				r.position.y -= (1.0 - t) * B.UNLOCK_SLIDE_PX  # 上から入る(上の棒には重ならない幅だけ)
+		rects.append(_key_rect(i, now, active[i], states[i]))
+	# 立体のキーが盤の奥へ落とす影(キーより先に全部描くので、隣のキーの上には出ない)
+	for i in Layout.COUNT:
+		if active[i]:
+			var tex := Kit.art(CAPS[states[i]])
+			if tex != null:
+				draw_texture_rect(tex, Rect2(rects[i].position + Kit.SHADOW_OFF, rects[i].size), false, Kit.SHADOW)
+	for i in Layout.COUNT:
+		var r := rects[i]
 		if not active[i]:
 			if not show_locked:
 				continue
@@ -80,29 +88,25 @@ func _draw() -> void:
 			_label(i, r, Color(Kit.C_KEY_TEXT, 0.3), 30)
 			continue
 		var st: int = states[i]
-		var hit := now - hit_at[i]
-		if st == Sim.NEST and hit >= 0 and hit < B.NEST_HIT_MS:
-			r.position.x += 4.0 if (hit / 20) % 2 == 0 else -4.0  # 巣が震える
-		var sp := now - spawn_at[i]
-		if st != Sim.CLEAN and sp >= 0 and sp < B.SPAWN_MS:
-			r = r.grow(-B.CAP_PX * 0.2 * (1.0 - float(sp) / B.SPAWN_MS))  # 湧くと膨らむ
 		match st:
 			Sim.CLEAN:
-				_sb["clean"].draw(get_canvas_item(), r)
+				_cap(st, r, "clean")
 				_label(i, r, Kit.C_KEY_TEXT, 34)
 			# 虫のキーも刻印は clean と同じ大きさ・位置(押すキーを探す字なので一番読めるように)。種類の印は左上と上の縁に小さく
 			Sim.BUG:
-				_sb["bug"].draw(get_canvas_item(), r)
+				_cap(st, r, "bug")
 				draw_circle(r.position + Vector2(17, 17), 8, Kit.C_BG, true, -1.0, true)
 				_label(i, r, Kit.C_BG, 34)
 			Sim.NEST:
-				_sb["nest"].draw(get_canvas_item(), r)
+				_cap(st, r, "nest")
+				if Kit.art(CAPS[st]) != null:
+					_sb["nest_rim"].draw(get_canvas_item(), r)
 				var n := int(snap["hp"][i])
 				for k in n:
 					draw_circle(Vector2(r.get_center().x + (k - (n - 1) / 2.0) * 16, r.position.y + 16), 5, Kit.C_WHITE, true, -1.0, true)
 				_label(i, r, Kit.C_WHITE, 34)
 			Sim.JUMPER:
-				_sb["jumper"].draw(get_canvas_item(), r)
+				_cap(st, r, "jumper")
 				var c := r.position + Vector2(18, 18)
 				draw_colored_polygon(PackedVector2Array([c + Vector2(0, -10), c + Vector2(9, 0), c + Vector2(0, 10), c + Vector2(-9, 0)]), Kit.C_BG)
 				_label(i, r, Kit.C_BG, 34)
@@ -118,6 +122,34 @@ func _draw() -> void:
 			draw_line(c + Vector2(20, -20), c + Vector2(-20, 20), xc, 8.0, true)
 	for t: int in warned.keys():
 		_arrow(warned[t], t)
+
+
+# キー i を描く四角(数字の段が上から入る・巣が震える・湧くと膨らむ を含む)。
+@warning_ignore("integer_division")
+func _key_rect(i: int, now: int, is_active: bool, st: int) -> Rect2:
+	var r := Layout.key_rect(i)
+	if Layout.row_of(i) == Layout.DIGIT_ROW:
+		var t := float(now - unlock_at) / B.UNLOCK_SLIDE_MS
+		if t >= 0.0 and t < 1.0:
+			r.position.y -= (1.0 - t) * B.UNLOCK_SLIDE_PX  # 上から入る(上の棒には重ならない幅だけ)
+	if not is_active:
+		return r
+	var hit := now - hit_at[i]
+	if st == Sim.NEST and hit >= 0 and hit < B.NEST_HIT_MS:
+		r.position.x += 4.0 if (hit / 20) % 2 == 0 else -4.0  # 巣が震える
+	var sp := now - spawn_at[i]
+	if st != Sim.CLEAN and sp >= 0 and sp < B.SPAWN_MS:
+		r = r.grow(-B.CAP_PX * 0.2 * (1.0 - float(sp) / B.SPAWN_MS))  # 湧くと膨らむ
+	return r
+
+
+# キーの面: 立体のキーキャップの絵(v0.4.0)。絵が無ければ今までの角を切った箱。
+func _cap(st: int, r: Rect2, box: String) -> void:
+	var tex := Kit.art(CAPS[st])
+	if tex != null:
+		draw_texture_rect(tex, r, false)
+	else:
+		_sb[box].draw(get_canvas_item(), r)
 
 
 func _label(i: int, r: Rect2, color: Color, size: int) -> void:

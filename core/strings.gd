@@ -3,7 +3,7 @@
 extends RefCounted
 
 const NAME := "KeySwat"
-const VERSION := "v0.3.0"
+const VERSION := "v0.4.0"
 const URL := "https://takosasi-dev.github.io/key-swat/"
 
 # S0(共通 §6)

@@ -68,12 +68,18 @@ func _draw() -> void:
 			var c := r.get_center() + Vector2(0, 6)
 			draw_set_transform(c, TILT * Kit.ease_out(hit * 3.0), Vector2.ONE)
 			r = Rect2(-CAP / 2.0, -CAP / 2.0, CAP, CAP)
+			if Kit.art("cap-bug") != null:
+				draw_texture_rect(Kit.art("cap-bug"), Rect2(r.position + Kit.SHADOW_OFF, r.size), false, Kit.SHADOW)
 			for n in 4:  # 飛び散り: 短い線が 4 本、斜めの隙間へ
 				var a := TAU * n / 4.0 + PI / 4.0
 				var dir := Vector2(cos(a), sin(a))
 				var len := 6.0 + 6.0 * Kit.ease_out(hit * 2.0)
 				draw_line(dir * (CAP * 0.70), dir * (CAP * 0.70 + len), Color(Kit.C_BUG, 0.9), 4.0, true)
-			Kit.draw_plate(self, r, Kit.C_BUG, Color(0, 0, 0, 0), 12)
+			var bug := Kit.art("cap-bug")
+			if bug != null:
+				draw_texture_rect(bug, r, false)
+			else:
+				Kit.draw_plate(self, r, Kit.C_BUG, Color(0, 0, 0, 0), 12)
 			draw_circle(r.position + Vector2(17, 17), 7, Kit.C_BG, true, -1.0, true)
 			draw_string(f, Vector2(r.position.x, r.position.y + CAP * 0.72), word[k], HORIZONTAL_ALIGNMENT_CENTER, CAP, 58, Kit.C_BG)
 			if hit < 1.0:
@@ -81,7 +87,12 @@ func _draw() -> void:
 			draw_set_transform(Vector2.ZERO)
 		else:
 			var a := d
-			Kit.draw_plate(self, r, Color(Kit.C_KEY, a), Color(Kit.C_ACCENT, 0.5 * a), 12)
+			var cap := Kit.art("cap-clean")
+			if cap != null:  # 立体のキー(v0.4.0)。影を右下へ落とす
+				draw_texture_rect(cap, Rect2(r.position + Kit.SHADOW_OFF, r.size), false, Color(Kit.SHADOW, Kit.SHADOW.a * a))
+				draw_texture_rect(cap, r, false, Color(1, 1, 1, a))
+			else:
+				Kit.draw_plate(self, r, Color(Kit.C_KEY, a), Color(Kit.C_ACCENT, 0.5 * a), 12)
 			draw_line(r.position + Vector2(14, 6), Vector2(r.end.x - 6, r.position.y + 6), Color(Kit.C_ACCENT, 0.18 * a), 2.0)
 			draw_string(f, Vector2(r.position.x, r.position.y + CAP * 0.72), word[k], HORIZONTAL_ALIGNMENT_CENTER, CAP, 58, Color(Kit.C_KEY_TEXT, a))
 	# 物差しの罫: 12 px ごとに短い目盛り、60 px ごとに長い目盛り
